@@ -1,5 +1,5 @@
 {
   "name": "forge-discord",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Discord for ClaudeForge: the ForgeSpeakers BetterDiscord plugin (who is speaking, with user IDs, for The Transcriber) and /discord-setup, a guided, checked install"
 }

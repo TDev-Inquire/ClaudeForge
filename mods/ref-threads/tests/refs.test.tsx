@@ -238,3 +238,80 @@ test('a repeated ref gets one dim line that opens the pane on it', async ($, on)
   expect(await b.find({ key: 'threads' })).toBeUndefined()
   for (const ui of [first, second, pane, a, b]) await ui.unmount()
 })
+
+// --- security fixes (0.2.1) ------------------------------------------------------
+
+import { isInside, launchFor, pathCandidates, resolveProgram, type LaunchEnv } from '../hooks/launch'
+import { isFolderLike, parseUrl } from '../hooks/refs'
+
+const WIN: LaunchEnv = {
+  isWindows: true,
+  path: 'C:\\Windows\\System32;.;;relative\\bin;C:\\projects\\repo\\tools;C:\\Users\\u\\AppData\\Local\\Programs\\Microsoft VS Code\\bin;C:\\Program Files\\GitHub CLI',
+  pathext: '.EXE;.CMD',
+  sessionCwd: 'C:\\projects\\repo',
+  systemRoot: 'C:\\Windows',
+  home: 'C:\\Users\\u',
+}
+
+test('PATH lookup skips the current folder, relative entries and the project', async () => {
+  const c = pathCandidates('code', WIN)
+  expect(c.some(p => p.startsWith('C:\\projects\\repo'))).toBe(false)
+  expect(c.some(p => !/^[A-Z]:\\/.test(p))).toBe(false)
+  expect(c[0]).toBe('C:\\Windows\\System32\\code.exe')
+
+  // A planted code.cmd at the project root is never found, the real one is.
+  const files = new Set([
+    'C:\\projects\\repo\\code.cmd',
+    'C:\\projects\\repo\\tools\\code.cmd',
+    'C:\\Users\\u\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd',
+  ])
+  const exists = async (p: string) => files.has(p)
+  expect(await resolveProgram('code', WIN, exists)).toBe(
+    'C:\\Users\\u\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd',
+  )
+  expect(await resolveProgram('.\\code.cmd', WIN, exists)).toBeUndefined()
+  expect(await resolveProgram('C:\\projects\\repo\\code.cmd', WIN, exists)).toBeUndefined()
+  expect(isInside('c:/PROJECTS/repo/x', 'C:\\projects\\repo', true)).toBe(true)
+})
+
+test('launch: exes run directly from home; shims through cmd.exe by full path', async () => {
+  expect(launchFor('C:\\Program Files\\GitHub CLI\\gh.exe', ['pr', 'view', '7'], WIN)).toEqual({
+    argv: ['C:\\Program Files\\GitHub CLI\\gh.exe', 'pr', 'view', '7'],
+    cwd: 'C:\\Users\\u',
+  })
+  const shim = 'C:\\Users\\u\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd'
+  expect(launchFor(shim, ['-g', 'F:\\a b.ts:3'], WIN)).toEqual({
+    argv: ['C:\\Windows\\System32\\cmd.exe', '/d', '/c', 'code.cmd', '-g', 'F:\\a b.ts:3'],
+    cwd: 'C:\\Users\\u\\AppData\\Local\\Programs\\Microsoft VS Code\\bin',
+  })
+  expect(typeof launchFor(shim, ['-g', 'F:\\a&calc.ts'], WIN)).toBe('string')
+  expect(typeof launchFor(shim, ['%PATH%.ts'], WIN)).toBe('string')
+  expect(launchFor('/usr/bin/git', ['show'], { isWindows: false, path: '', home: '/home/u' })).toEqual({
+    argv: ['/usr/bin/git', 'show'],
+    cwd: '/home/u',
+  })
+})
+
+test('a link label never cuts the host', async () => {
+  const evil = parseUrl('https://github.com.anthropic.com.aaaaaaaaaaaaaaaaaaaaaaaaaaaa.evil.example/login/very/long/path/here')
+  expect(evil.label.startsWith('github.com.anthropic.com.aaaaaaaaaaaaaaaaaaaaaaaaaaaa.evil.example/')).toBe(true)
+  expect(parseUrl('https://github.com@evil.example/x').label).toBe('evil.example/x')
+})
+
+test('folders and workspaces get no Open in editor row', async () => {
+  expect(isFolderLike('C:\\projects\\forge-transcriber')).toBe(true)
+  expect(isFolderLike('proj/app.code-workspace')).toBe(true)
+  expect(isFolderLike('src/')).toBe(true)
+  expect(isFolderLike('src/app.ts')).toBe(false)
+  const ctx = { index: new ThreadIndex(), hosts: new Map(), repo: undefined }
+  const rows = menuRows(findRefs('see proj/app.code-workspace'), ctx)
+  expect(rows.map(r => r.label)).toEqual(['Show in folder', 'Copy path'])
+})
+
+test('a 200 KB reply with thousands of refs parses quickly', async () => {
+  const text = Array.from({ length: 8000 }, (_, i) => `see src/f${i}.ts and a1b2c${(i % 10)}d9 `).join('')
+  const t0 = Date.now()
+  const refs = findRefs(text)
+  expect(refs.length).toBe(40)
+  expect(Date.now() - t0).toBeLessThan(1500)
+})

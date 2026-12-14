@@ -33,28 +33,33 @@ const sep = (cwd: string) => (isWin(cwd) ? '\\' : '/')
 const dirOf = (cwd: string) => `${cwd.replace(/[\\/]+$/, '')}${sep(cwd)}.persist`
 const fileOf = (cwd: string, name: string) => `${dirOf(cwd)}${sep(cwd)}${name}`
 
-function shellFor(cwd: string, command: string): string[] {
-  return isWin(cwd)
-    ? ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command]
-    : ['/bin/sh', '-c', command]
+// PowerShell by its full path: the verify command runs in the project folder, and a
+// powershell.exe planted there must never be the one that starts.
+async function shellFor($: any, cwd: string, command: string): Promise<string[]> {
+  if (!isWin(cwd)) return ['/bin/sh', '-c', command]
+  const root = (await $.env.get('SystemRoot').catch(() => undefined)) || 'C:\\Windows'
+  return [`${root}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command]
 }
 
 async function cwdOf($: any): Promise<string> {
   return String(await $.session.cwd())
 }
 
+// The run's record (verify command, limits, protected hashes) lives in this plugin's own
+// store, never in the project folder: a goal file committed to a repo, or one the model
+// edits mid-run, must not be able to choose what command runs or move the limits.
+const goalKey = (cwd: string) => {
+  const dir = cwd.replace(/[\\/]+$/, '')
+  return `goal:${isWin(dir) ? dir.replace(/\//g, '\\').toLowerCase() : dir}`
+}
+
 async function loadGoal($: any, cwd: string): Promise<Goal | undefined> {
-  const raw = await $.fs.read(fileOf(cwd, 'goal.json')).catch(() => '')
-  if (raw === '') return undefined
-  try {
-    return JSON.parse(raw) as Goal
-  } catch {
-    return undefined
-  }
+  const stored = await $.store.get(goalKey(cwd)).catch(() => undefined)
+  return stored !== null && typeof stored === 'object' ? (stored as Goal) : undefined
 }
 
 async function saveGoal($: any, cwd: string, goal: Goal): Promise<void> {
-  await $.fs.write(fileOf(cwd, 'goal.json'), JSON.stringify(goal, null, 2))
+  await $.store.set(goalKey(cwd), goal)
   await setView($, goal)
 }
 
@@ -226,7 +231,7 @@ export const register: Register = on => {
     let exitCode = 1
     let output = ''
     try {
-      const r = await $.process.run(shellFor(cwd, goal.verify), { cwd, timeoutMs: 600_000 })
+      const r = await $.process.run(await shellFor($, cwd, goal.verify), { cwd, timeoutMs: 600_000 })
       exitCode = r.exitCode
       output = `${r.stdout}\n${r.stderr}`
     } catch (err) {

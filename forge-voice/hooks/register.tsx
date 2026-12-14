@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
 import type { VoicePhase, VoiceSettings, VoiceStatus } from '../types'
+import { isEcho, remember } from './echo'
 
 type Engine = EngineInterface
 
@@ -32,6 +33,8 @@ const SPOKEN_STYLE = [
   'you are doing. Keep prose conversational and brief; skip preambles and lists where a',
   'sentence will do. Code, tables and long detail still belong in the reply, but after the',
   'spoken part, since code blocks and tables are not read aloud.',
+  'A transcript can also pick up other audio in the room, so confirm out loud before acting on a',
+  'spoken request to delete, overwrite, send or publish anything.',
 ].join(' ')
 
 // Words that only mean "be quiet", never a prompt.
@@ -67,6 +70,7 @@ const V = {
   inFence: false,
   spokenChars: 0,
   saidCodeNote: false,
+  spoken: [] as string[],
 }
 
 // ------------------------------------------------------------ speech text
@@ -102,6 +106,7 @@ function say($: Engine, text: string) {
   const words = clean(text)
   if (!/[a-z0-9]/i.test(words) || V.spokenChars >= MAX_SPOKEN_CHARS) return
   V.spokenChars += words.length
+  V.spoken = remember(V.spoken, words)
   send($, { cmd: 'say', text: words })
   if (V.spokenChars >= MAX_SPOKEN_CHARS) send($, { cmd: 'say', text: 'The rest is on screen.' })
 }
@@ -174,17 +179,32 @@ async function saveSettings($: Engine, patch: Partial<VoiceSettings>) {
   return next
 }
 
+// Windows' own folder. hookEnv() carries only the CLAUDE_* variables, so this is fixed;
+// a bare 'cmd' or 'powershell' could resolve to a planted copy in the project folder.
+const WINDOWS = 'C:\\Windows'
+const CMD = `${WINDOWS}\\System32\\cmd.exe`
+const POWERSHELL = `${WINDOWS}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
+
 async function userHome($: Engine) {
   if (V.home !== null) return V.home
-  const { stdout } = await $.process.run(['cmd', '/d', '/c', 'echo %USERPROFILE%'])
-  V.home = stdout.trim()
+  // the plugin's data folder sits under the user's ~\.claude
+  const env = await $.process.hookEnv()
+  const data = env.CLAUDE_PLUGIN_DATA ?? ''
+  const at = data.toLowerCase().indexOf('\\.claude\\')
+  if (at > 0) {
+    V.home = data.slice(0, at)
+  } else {
+    // a custom CLAUDE_CONFIG_DIR: ask Windows, by its full path, from our own folder
+    const { stdout } = await $.process.run([CMD, '/d', '/c', 'echo %USERPROFILE%'], { cwd: $.plugin.root })
+    V.home = stdout.trim()
+  }
   return V.home
 }
 
 async function paths($: Engine) {
   const root = `${await userHome($)}\\.claudeforge\\voice`
   const env = await $.process.hookEnv()
-  const plugin = env.CLAUDE_PLUGIN_ROOT ?? ''
+  const plugin = $.plugin.root
   return {
     python: `${root}\\venv\\Scripts\\python.exe`,
     models: `${root}\\models`,
@@ -217,6 +237,12 @@ async function handle($: Engine, ev: Record<string, unknown>) {
       V.silencedTurn = V.mainTurn
       return
     case 'transcript':
+      if (isEcho(text, V.spoken)) {
+        // Claude's own voice came back through the mic: never submit it as the person's words
+        $.ui.log(`forge-voice: ignored a transcript that matched Claude's own speech: ${text}`, { to: 'debug' })
+        await setPhase($, 'listening', 'ignored an echo of Claude')
+        return
+      }
       await update($, status, s => ({ ...(s ?? OFF), heard: text }))
       await onUtterance($, text)
       return
@@ -301,9 +327,11 @@ async function start($: Engine): Promise<string> {
   }
   await update($, status, () => ({ ...OFF, phase: 'starting', detail: 'Loading Whisper and the voice' }))
   const { token } = await $.process.open({
-    argv: [p.python, '-u', p.helper, '--models', p.models, '--hotkey', s.hotkey, '--config', JSON.stringify(config)],
+    // -I: isolated, so nothing in the working folder or PYTHON* variables reaches the helper
+    argv: [p.python, '-I', '-X', 'utf8', '-u', p.helper, '--models', p.models, '--hotkey', s.hotkey, '--config', JSON.stringify(config)],
     // CLAUDE_PID: the helper exits with this session's process, never left behind
-    env: { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', CLAUDE_PID: p.claudePid },
+    cwd: $.plugin.root,
+    env: { CLAUDE_PID: p.claudePid },
   })
   V.lastError = ''
   V.child = token
@@ -312,6 +340,7 @@ async function start($: Engine): Promise<string> {
 }
 
 async function stop($: Engine) {
+  V.spoken = []
   const token = V.child
   V.child = null
   if (token !== null) {
@@ -343,7 +372,8 @@ async function runSetup($: Engine) {
   const p = await paths($)
   await setPhase($, 'setup', 'Starting setup')
   const run = $.process.spawn({
-    argv: ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', p.setup],
+    argv: [POWERSHELL, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', p.setup],
+    cwd: $.plugin.root,
   })
   let isDone = false
   let lastErr = ''

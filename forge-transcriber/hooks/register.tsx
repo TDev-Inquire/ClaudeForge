@@ -5,6 +5,8 @@ import type { Devices, MeetingWindow, Names, Participant, Phase, Prefs, Recovery
 import {
   addSegment,
   addSpan,
+  isOwnSpeakerLog,
+  cleanName,
   calendarCalls,
   recordSvg,
   waveSvg,
@@ -113,9 +115,27 @@ const H = { child: null as Child | null, home: null as string | null, nextId: 1,
 
 // ------------------------------------------------------------ helper process
 
+/**
+ * Windows' own programs by full path: a bare "cmd" or "powershell" could resolve
+ * to a file of that name in the project folder. hookEnv carries no SystemRoot,
+ * so Windows' standard location is used, and every run also starts in the
+ * plugin's own folder.
+ */
+const SYSTEM32 = 'C:\\Windows\\System32'
+const CMD = `${SYSTEM32}\\cmd.exe`
+const POWERSHELL = `${SYSTEM32}\\WindowsPowerShell\\v1.0\\powershell.exe`
+
+/** The user's home folder, without starting a shell: Claude's plugin data folder sits under it. */
 async function userHome($: Engine) {
   if (H.home !== null) return H.home
-  const { stdout } = await $.process.run(['cmd', '/d', '/c', 'echo %USERPROFILE%'])
+  const env = await $.process.hookEnv()
+  const m = /^(.+?)\\\.claude(\\|$)/i.exec(env.CLAUDE_PLUGIN_DATA ?? '')
+  if (m !== null) {
+    H.home = m[1]!
+    return H.home
+  }
+  // a moved Claude config folder: ask Windows, by full path, from the plugin's own folder
+  const { stdout } = await $.process.run([CMD, '/d', '/c', 'echo %USERPROFILE%'], { cwd: $.plugin.root })
   H.home = stdout.trim()
   return H.home
 }
@@ -127,9 +147,9 @@ async function paths($: Engine) {
   return {
     python: `${root}\\venv\\Scripts\\python.exe`,
     models: `${root}\\models`,
-    helper: `${env.CLAUDE_PLUGIN_ROOT ?? ''}\\helper\\transcriber_helper.py`,
-    names: `${env.CLAUDE_PLUGIN_ROOT ?? ''}\\helper\\names.ps1`,
-    setupSpeakers: `${env.CLAUDE_PLUGIN_ROOT ?? ''}\\helper\\setup-speakers.ps1`,
+    helper: `${$.plugin.root}\\helper\\transcriber_helper.py`,
+    names: `${$.plugin.root}\\helper\\names.ps1`,
+    setupSpeakers: `${$.plugin.root}\\helper\\setup-speakers.ps1`,
   }
 }
 
@@ -231,8 +251,8 @@ async function handle($: Engine, ev: Record<string, unknown>) {
       }
       return
     case 'discord_members': {
-      const me = typeof ev.me === 'string' ? ev.me : ''
-      const str = (v: unknown) => (typeof v === 'string' ? v : '')
+      const me = typeof ev.me === 'string' ? cleanName(ev.me) : ''
+      const str = (v: unknown) => (typeof v === 'string' ? cleanName(v) : '')
       const seen = (Array.isArray(ev.members) ? (ev.members as Record<string, unknown>[]) : []).map(m => ({
         userId: str(m.userId),
         name: str(m.name),
@@ -249,10 +269,10 @@ async function handle($: Engine, ev: Record<string, unknown>) {
       const st = await read($, status)
       const t = st.offset + num(ev.t)
       const kind = ev.kind === 'stop' ? 'stop' : 'start'
-      const name = String(ev.name ?? '')
+      const name = cleanName(String(ev.name ?? ''))
       const isSelf = ev.isSelf === true
-      const userId = String(ev.userId ?? '')
-      await noteParticipants($, [{ userId, name, username: String(ev.username ?? ''), ...(isSelf ? { isSelf: true } : {}) }])
+      const userId = String(ev.userId ?? '').replace(/[^0-9A-Za-z:_-]/g, '').slice(0, 40)
+      await noteParticipants($, [{ userId, name, username: cleanName(String(ev.username ?? '')), ...(isSelf ? { isSelf: true } : {}) }])
       const next = await update($, spans, list => addSpan(list, { kind, t, userId, name, isSelf }))
       await logSpeaker($, { at: Date.now(), t, kind, name, isSelf, userId })
       if (kind === 'stop' && next.length > 0) relabelSoon($)
@@ -371,6 +391,7 @@ async function ensureHelper($: Engine): Promise<string | null> {
   await setStatus($, { phase: 'loading', detail: '' })
   const { token } = await $.process.open({
     argv: [p.python, '-u', p.helper, '--models', p.models, '--language', pr.language],
+    cwd: $.plugin.root,
     env: { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', HF_HUB_OFFLINE: '1' },
   })
   H.child = token
@@ -501,7 +522,8 @@ async function recover($: Engine): Promise<string> {
   await update($, speakers, () => r.speakers)
   await update($, names, n => ({ ...n, ...r.names }))
   await update($, spans, () => r.spans)
-  await update($, speakerLog, () => r.speakerLog)
+  const ownLog = isOwnSpeakerLog(r.speakerLog.path, await workDir($))
+  await update($, speakerLog, () => (ownLog ? r.speakerLog : { path: '', events: r.speakerLog.events }))
   if (r.summary !== '') await update($, summary, () => ({ ...NO_SUMMARY, phase: 'done', text: r.summary }))
   // Record more carries on after it, on the same clock
   await setStatus($, { startedAt: r.startedAt, t: r.t, offset: r.t })
@@ -519,7 +541,8 @@ async function dropRecovery($: Engine) {
 async function discardRecovery($: Engine) {
   const r = parseRecovery(await $.fs.read(await recoveryPath($)).catch(() => ''))
   const pr = await read($, prefs)
-  if (r !== null && r.speakerLog.path !== '' && !pr.keepSpeakerLog) await $.fs.remove(r.speakerLog.path).catch(() => undefined)
+  // the path comes from a file on disk: delete only our own speaker logs, in our own folder
+  if (r !== null && !pr.keepSpeakerLog && isOwnSpeakerLog(r.speakerLog.path, await workDir($))) await $.fs.remove(r.speakerLog.path).catch(() => undefined)
   await dropRecovery($)
 }
 
@@ -593,7 +616,7 @@ async function writeSpeakerLog($: Engine) {
 async function dropSpeakerLog($: Engine) {
   const log = await read($, speakerLog)
   const pr = await read($, prefs)
-  if (log.path !== '' && !pr.keepSpeakerLog) await $.fs.remove(log.path).catch(() => undefined)
+  if (!pr.keepSpeakerLog && isOwnSpeakerLog(log.path, await workDir($))) await $.fs.remove(log.path).catch(() => undefined)
   await update($, speakerLog, () => NO_LOG)
 }
 
@@ -708,11 +731,12 @@ async function sendToClaude($: Engine, surface: RenderSurface | undefined) {
   if (list.length === 0) return
   const st = await read($, status)
   const title = meetingTitle(await read($, names), st.startedAt > 0 ? st.startedAt : Date.now())
-  const text = `# ${title}\n\n${cloudPrompt(list, await labelNow($))}`
+  // the title rides inside the data block: a channel or nickname can't pose as an instruction
+  const text = cloudPrompt(list, await labelNow($), title)
   const r = await $.ui.copy(surface === undefined ? { text } : { text, surface })
   $.ui.toast(
     r.isCopied
-      ? `Copied “${title}” with the transcript (${wordCount(list)} words). Start a new session and paste it; the first line names the chat. Nothing is sent until you do.`
+      ? `Copied “${title}” with the transcript (${wordCount(list)} words). Start a new session and paste it. Nothing is sent until you do.`
       : `Could not copy (${r.reason}).`,
   )
 }
@@ -722,7 +746,7 @@ async function sendToClaude($: Engine, surface: RenderSurface | undefined) {
 async function runNames($: Engine, args: string[]): Promise<unknown> {
   const p = await paths($)
   // Windows PowerShell 5.1: it has the WinRT OCR the script uses
-  const r = await $.process.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', p.names, ...args])
+  const r = await $.process.run([POWERSHELL, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', p.names, ...args], { cwd: $.plugin.root })
   if (r.exitCode !== 0) {
     const why = (r.stderr.split('\n').find(l => l.trim() !== '' && !l.startsWith('At ')) ?? 'failed').trim()
     throw new Error(why)
@@ -815,7 +839,7 @@ async function setupSpeakers($: Engine): Promise<string> {
   const p = await paths($)
   await setStatus($, { installing: true, detail: '' })
   const r = await $.process
-    .run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', p.setupSpeakers])
+    .run([POWERSHELL, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', p.setupSpeakers], { cwd: $.plugin.root })
     .finally(() => setStatus($, { installing: false }))
   if (!r.stdout.includes('SETUP DONE')) {
     await setStatus($, { detail: 'Speaker model setup failed.' })

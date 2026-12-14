@@ -75,9 +75,35 @@ const FILE_END = new RegExp(String.raw`\.(?:${CODE_EXT})$`, 'i')
 // A SHA may end a sentence ("fixed in a1b2c3d."), but not a file name.
 const SHA_RE = /(?<![\w./#@:-])[0-9a-f]{7,40}(?![\w/-]|\.\w)/g
 
-/** Mask a matched span so later, looser patterns can't match inside it. */
-function mask(text: string, start: number, end: number): string {
-  return text.slice(0, start) + ' '.repeat(end - start) + text.slice(end)
+/**
+ * Blank out matched spans so later, looser patterns can't match inside them.
+ * One pass per pattern, so a long streaming reply costs O(length), not
+ * O(matches × length).
+ */
+function maskAll(text: string, spans: readonly (readonly [number, number])[]): string {
+  if (spans.length === 0) return text
+  const parts: string[] = []
+  let at = 0
+  for (const [start, end] of spans) {
+    if (start < at) continue
+    parts.push(text.slice(at, start), ' '.repeat(end - start))
+    at = end
+  }
+  parts.push(text.slice(at))
+  return parts.join('')
+}
+
+/**
+ * A path that names a folder or a workspace, not a file: no extension on
+ * its last part, a trailing slash, or a .code-workspace file (which opens a
+ * whole workspace and its settings).
+ */
+export function isFolderLike(path: string): boolean {
+  const p = path.replace(/\\/g, '/')
+  if (/\/$/.test(p)) return true
+  const base = p.split('/').pop() ?? p
+  if (/\.code-workspace$/i.test(base)) return true
+  return !/\.[A-Za-z0-9]+$/.test(base)
 }
 
 function trimTrail(s: string): string {
@@ -117,15 +143,18 @@ export function parseUrl(raw: string): Ref {
       href,
     }
   }
-  let label = href
+  // The host is shown whole, never cut: a shortened label could hide the
+  // real domain (github.com.example.evil). Only the path is shortened.
+  let label = shorten(href, 48)
   try {
     const u = new URL(href)
-    label = u.host + (u.pathname.length > 1 ? u.pathname : '')
+    const path = u.pathname.length > 1 ? u.pathname : ''
+    label = u.host + (path ? shorten(path, Math.max(16, 48 - u.host.length)) : '')
   } catch {}
   return {
     type: 'url',
     key: `url:${href.replace(/\/$/, '').toLowerCase()}`,
-    label: shorten(label, 48),
+    label,
     raw: href,
     href,
   }
@@ -206,14 +235,14 @@ export function findRefs(text: string, max = 40): Ref[] {
 
   const take = (re: RegExp, make: (m: RegExpExecArray) => Ref | undefined) => {
     re.lastIndex = 0
-    const hits: RegExpExecArray[] = []
-    for (let m = re.exec(work); m; m = re.exec(work)) hits.push(m)
-    for (const m of hits) {
+    const spans: [number, number][] = []
+    for (let m = re.exec(work); m; m = re.exec(work)) {
       const ref = make(m)
       if (!ref) continue
       found.push({ at: m.index, ref })
-      work = mask(work, m.index, m.index + m[0].length)
+      spans.push([m.index, m.index + m[0].length])
     }
+    work = maskAll(work, spans)
   }
 
   take(URL_RE, m => parseUrl(m[0]))

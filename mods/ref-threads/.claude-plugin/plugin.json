@@ -1,6 +1,6 @@
 {
   "name": "ref-threads",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Right-click go-to for files, PRs, commits, links, sessions, artifacts and CT/VM names, plus one dim line under messages whose references repeat (/refs lists them)",
   "userConfig": {
     "hosts": {

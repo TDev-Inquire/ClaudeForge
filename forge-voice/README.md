@@ -53,6 +53,13 @@ weighted, `af_heart:0.7+am_michael:0.3`.
 - **Memory ceiling:** it stops itself and says so if it ever passes 6 GB of RAM (normal is about
   2 GB). Its queues are size-limited, and ducked volumes are restored on any exit.
 
+- **Echoes are dropped:** a transcript that mostly repeats what Claude just said (its own voice coming
+  back through the mic) is ignored instead of being sent as your words. Claude is also asked to
+  confirm out loud before acting on a spoken request to delete, overwrite, send or publish.
+- **No planted programs:** `cmd.exe` and PowerShell are run by their full Windows paths, every
+  process starts in the mod's own folder, and Python always runs isolated (`-I`), so a
+  `cmd.exe`, `json.py` or `pip` dropped into a project folder can't be picked up.
+
 ## Setup (one time)
 
 Needs Windows 10/11 and Python 3.10 or newer. An NVIDIA GPU makes speech recognition near
@@ -69,7 +76,7 @@ Setup is the only time forge-voice uses the network, and every download is pinne
 - **Python packages:** exact versions with SHA-256 hashes, installed with
   `pip --require-hashes` from `helper/requirements.lock`.
 - **Kokoro voice:** its SHA-256 is checked before it's installed.
-- **Whisper models:** fixed Hugging Face revisions.
+- **Whisper models:** fixed Hugging Face revisions, with every file's SHA-256 checked.
 
 After setup nothing leaves the PC: the helper loads every model from disk with Hugging Face's
 offline mode on.

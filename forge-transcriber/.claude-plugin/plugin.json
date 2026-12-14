@@ -1,6 +1,6 @@
 {
   "name": "forge-transcriber",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The Transcriber: fully local meeting transcription from your mic and system audio, with local summaries",
   "types": "./types/index.d.ts"
 }

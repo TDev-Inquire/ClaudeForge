@@ -1,6 +1,6 @@
 {
   "name": "nightforge",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "ClaudeForge theme set: Nightforge, Terminal Bloom, Lumen, Daybreak, plus animated scenes (Synthwave, Forge, Rain Window, Deep Space, Aurora, Glyph Rain, Lo-fi Room, Koi Pond, Vapor Grid), switched from the ⚙ settings menu above the prompt or with /themes",
   "types": "./types/index.d.ts"
 }

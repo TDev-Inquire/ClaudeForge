@@ -373,11 +373,45 @@ WHISPER_MODELS = {
 }
 
 
+# SHA-256 of every file at those revisions. Each model.bin matches the hash Hugging Face
+# publishes for it (its LFS object id); the small files are fixed by the revision itself.
+WHISPER_SHA256 = {
+    "large-v3-turbo": {
+        "config.json": "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e",
+        "model.bin": "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da",
+        "preprocessor_config.json": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711",
+        "tokenizer.json": "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd",
+        "vocabulary.json": "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1",
+    },
+    "small.en": {
+        "config.json": "666a9605530ac1f61fa8177f3702b4dacec9966749e42610839fcc32661d5fae",
+        "model.bin": "62b2a45b05ee59acb4a5341b33ee35e041395d378d418a18acfe4c9e768ee37a",
+        "tokenizer.json": "929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df",
+        "vocabulary.txt": "ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf",
+    },
+}
+
+
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def fetch_whisper(models_dir):
-    """Setup only: downloads both Whisper models at their pinned revisions (no model load)."""
+    """Setup only: downloads both Whisper models at their pinned revisions (no model load)
+    and checks every file against its pinned SHA-256. A mismatch stops setup."""
     from faster_whisper.utils import download_model
     for name, rev in WHISPER_MODELS.items():
-        download_model(name, cache_dir=os.path.join(models_dir, "whisper"), revision=rev)
+        path = download_model(name, cache_dir=os.path.join(models_dir, "whisper"), revision=rev)
+        for fname, want in WHISPER_SHA256[name].items():
+            got = _sha256(os.path.join(path, fname))
+            if got != want:
+                raise SystemExit(f"Whisper {name}/{fname} failed its SHA-256 check (got {got}): delete "
+                                 f"{os.path.join(models_dir, 'whisper')} and run setup again")
 
 
 def local_whisper(models_dir, name):

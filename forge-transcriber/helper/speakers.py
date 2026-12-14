@@ -59,8 +59,24 @@ def fbank(audio):
     return (feats - feats.mean(axis=0, keepdims=True)).astype(np.float32)
 
 
+# SHA-256 of the pinned speaker model (setup-speakers.ps1 checks the download against the same value)
+MODEL_SHA256 = "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b"
+
+
+def check_model(path):
+    """Refuses a model file that isn't the pinned one, before it is ever loaded."""
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    if h.hexdigest() != MODEL_SHA256:
+        raise ValueError("speaker.onnx does not match its pinned SHA-256; run /transcribe setup to fetch it again")
+
+
 class Embedder:
     def __init__(self, model_path):
+        check_model(model_path)
         import onnxruntime as ort
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = 2   # stay light beside Whisper

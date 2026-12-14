@@ -1,7 +1,7 @@
 // What the right-click menu offers for a reference, as plain descriptors.
 // register.tsx turns them into Button and Link rows and runs the actions.
 
-import { lookupHost, type HostTarget, type Ref } from './refs'
+import { isFolderLike, lookupHost, type HostTarget, type Ref } from './refs'
 import type { ThreadIndex } from './threads'
 
 export type Action =
@@ -38,12 +38,16 @@ function rowsFor(ref: Ref, ctx: MenuContext, n: number): MenuRow[] {
   switch (ref.type) {
     case 'file': {
       const path = ref.path ?? ref.raw
-      rows.push({
-        key: k('open'),
-        label: `Open ${ref.label} in editor`,
-        detail: path,
-        action: { do: 'open-file', path, line: ref.line, col: ref.col },
-      })
+      // Folders and .code-workspace files would open a whole workspace (and
+      // its settings), not a file: they get Show in folder and Copy only.
+      if (!isFolderLike(path)) {
+        rows.push({
+          key: k('open'),
+          label: `Open ${ref.label} in editor`,
+          detail: path,
+          action: { do: 'open-file', path, line: ref.line, col: ref.col },
+        })
+      }
       rows.push({ key: k('reveal'), label: 'Show in folder', action: { do: 'reveal', path } })
       rows.push({ key: k('copy'), label: 'Copy path', action: { do: 'copy', text: ref.raw, what: 'path' } })
       break

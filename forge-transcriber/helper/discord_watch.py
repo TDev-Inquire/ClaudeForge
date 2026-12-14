@@ -133,8 +133,12 @@ class Ocr:
 
     def __init__(self, script):
         flags = 0x08000000  # CREATE_NO_WINDOW
+        # by full path, from the script's own folder: a bare "powershell" also searches the current folder
+        system32 = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
         self.p = subprocess.Popen(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Serve"],
+            [os.path.join(system32, "WindowsPowerShell", "v1.0", "powershell.exe"),
+             "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Serve"],
+            cwd=os.path.dirname(os.path.abspath(script)),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, encoding="utf-8", creationflags=flags)
 

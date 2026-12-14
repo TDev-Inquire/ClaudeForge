@@ -14,6 +14,7 @@ import hmac
 import json
 import os
 import secrets
+import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -52,6 +53,19 @@ def drop_stale(path):
             os.remove(path)
     except (OSError, ValueError, TypeError):
         pass
+
+
+class ExclusiveServer(ThreadingHTTPServer):
+    """The port is ours alone: no address reuse, and Windows' exclusive-use flag,
+    so another local program can't bind the same port and catch the token or events."""
+    allow_reuse_address = False
+    daemon_threads = True
+
+    def server_bind(self):
+        excl = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+        if excl is not None:
+            self.socket.setsockopt(socket.SOL_SOCKET, excl, 1)
+        super().server_bind()
 
 
 class Bridge:
@@ -143,9 +157,9 @@ class Bridge:
 
         drop_stale(os.path.join(home, "discord-bridge.json"))
         try:
-            self.server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+            self.server = ExclusiveServer(("127.0.0.1", PORT), Handler)
         except OSError:
-            self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            self.server = ExclusiveServer(("127.0.0.1", 0), Handler)
         self.port = self.server.server_address[1]
         self.file = os.path.join(home, "discord-bridge.json")
         os.makedirs(home, exist_ok=True)

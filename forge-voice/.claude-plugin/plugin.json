@@ -1,6 +1,6 @@
 {
   "name": "forge-voice",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Hands-free voice mode on Windows: talk to Claude from anywhere (Ctrl+Alt+V), hear replies, interrupt by talking. Local Whisper + Kokoro, ducks other audio.",
   "types": "./types/index.d.ts"
 }

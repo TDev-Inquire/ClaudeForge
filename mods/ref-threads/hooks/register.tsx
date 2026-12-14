@@ -15,12 +15,14 @@ type Els = {
 import { editorArgv, githubRepoOf, menuRows, type Action, type MenuRow } from './menu'
 import {
   findRefs,
+  isFolderLike,
   normalizePath,
   parseHostTable,
   TYPE_ORDER,
   TYPE_TITLE,
   type Ref,
 } from './refs'
+import { launchFor, resolveProgram, type LaunchEnv } from './launch'
 import { ThreadIndex } from './threads'
 
 const PANE = 'ref-threads'
@@ -65,16 +67,37 @@ function resolvePath(p: string): string {
 
 const isWindows = () => /windows|win32|mingw|msys|cygwin/i.test(sysname)
 
-async function run($: EngineInterface, argv: string[]) {
-  try {
-    return await $.process.run(argv, { timeoutMs: 15_000 })
-  } catch (err) {
-    // .cmd shims (code.cmd, gh on some setups) need a shell on Windows.
-    if (isWindows() && argv[0] !== 'cmd') {
-      return await $.process.run(['cmd', '/c', ...argv], { timeoutMs: 15_000 })
+async function launchEnv($: EngineInterface): Promise<LaunchEnv> {
+  // $.env.get takes literal names, so the variables read can be listed.
+  if (isWindows()) {
+    return {
+      isWindows: true,
+      path: (await $.env.get('Path')) ?? (await $.env.get('PATH')) ?? '',
+      pathext: await $.env.get('PATHEXT'),
+      sessionCwd: cwd,
+      systemRoot: (await $.env.get('SystemRoot')) ?? 'C:\\Windows',
+      home: await $.env.get('USERPROFILE'),
     }
-    throw err
   }
+  return {
+    isWindows: false,
+    path: (await $.env.get('PATH')) ?? '',
+    sessionCwd: cwd,
+    home: await $.env.get('HOME'),
+  }
+}
+
+/**
+ * Run a host program by name without letting the session's folder supply
+ * it (see launch.ts): resolved through PATH, started from the user's home.
+ */
+async function run($: EngineInterface, name: string, args: string[]) {
+  const env = await launchEnv($)
+  const program = await resolveProgram(name, env, p => $.fs.exists(p).catch(() => false))
+  if (!program) throw new Error(`${name} not found on PATH (outside this project)`)
+  const launch = launchFor(program, args, env)
+  if (typeof launch === 'string') throw new Error(launch)
+  return await $.process.run(launch.argv, { cwd: launch.cwd, timeoutMs: 15_000 })
 }
 
 /** Open the /refs pane on one reference: its mentions, numbered, with snippets. */
@@ -92,8 +115,7 @@ function isBackground(r: Ref): boolean {
   if (r.type !== 'file') return false
   const p = normalizePath(r.path ?? r.raw).replace(/\/+$/, '')
   if (cwd && normalizePath(cwd).replace(/\/+$/, '').endsWith(p)) return true
-  const base = p.split('/').pop() ?? p
-  return !/\.[A-Za-z0-9]+$/.test(base)
+  return isFolderLike(p)
 }
 
 const cfg = {
@@ -107,8 +129,13 @@ async function act($: EngineInterface, a: Action, surface: string): Promise<void
   try {
     switch (a.do) {
       case 'open-file': {
+        if (isFolderLike(a.path)) {
+          $.ui.toast(`Not opening ${a.path}: only files open in the editor`)
+          return
+        }
         const path = resolvePath(a.path)
-        const out = await run($, editorArgv(cfg.editor, path, a.line, a.col))
+        const [exe, ...args] = editorArgv(cfg.editor, path, a.line, a.col)
+        const out = await run($, exe!, args)
         if (out.exitCode !== 0) {
           $.ui.toast(`${cfg.editor} could not open ${a.path}: ${(out.stderr || out.stdout).trim().slice(0, 120)}`)
         }
@@ -116,9 +143,11 @@ async function act($: EngineInterface, a: Action, surface: string): Promise<void
       }
       case 'reveal': {
         const path = resolvePath(a.path)
-        if (isWindows()) await run($, ['explorer', `/select,${path.replace(/\//g, '\\')}`])
-        else if (/darwin/i.test(sysname)) await run($, ['open', '-R', path])
-        else await run($, ['xdg-open', path.replace(/[\\/][^\\/]*$/, '') || '/'])
+        if (isWindows()) {
+          const root = (await launchEnv($)).systemRoot ?? 'C:\\Windows'
+          await run($, `${root}\\explorer.exe`, [`/select,${path.replace(/\//g, '\\')}`])
+        } else if (/darwin/i.test(sysname)) await run($, 'open', ['-R', path])
+        else await run($, 'xdg-open', [path.replace(/[\\/][^\\/]*$/, '') || '/'])
         return
       }
       case 'copy': {
@@ -132,8 +161,8 @@ async function act($: EngineInterface, a: Action, surface: string): Promise<void
       }
       case 'gh-view': {
         const json = ['--json', 'number,title,state,url', '-R', a.repo]
-        let out = await run($, ['gh', 'pr', 'view', String(a.number), ...json])
-        if (out.exitCode !== 0) out = await run($, ['gh', 'issue', 'view', String(a.number), ...json])
+        let out = await run($, 'gh', ['pr', 'view', String(a.number), ...json])
+        if (out.exitCode !== 0) out = await run($, 'gh', ['issue', 'view', String(a.number), ...json])
         if (out.exitCode !== 0) {
           $.ui.toast(`gh: ${(out.stderr || 'not found').trim().split('\n')[0]}`)
           return
@@ -143,7 +172,13 @@ async function act($: EngineInterface, a: Action, surface: string): Promise<void
         return
       }
       case 'git-show': {
-        const out = await run($, ['git', 'show', '--shortstat', '--format=%h %s (%an, %ar)', a.sha])
+        if (!cwd || !/^[0-9a-f]{7,40}$/.test(a.sha)) return
+        // git itself runs from home and reads the repo through -C, with
+        // config that could start other programs (fsmonitor, diff drivers) off.
+        const out = await run($, 'git', [
+          '-C', cwd, '-c', 'core.fsmonitor=false',
+          'show', '--no-ext-diff', '--no-textconv', '--shortstat', '--format=%h %s (%an, %ar)', a.sha,
+        ])
         if (out.exitCode !== 0) {
           $.ui.toast(`git: ${out.stderr.trim().split('\n')[0] ?? 'unknown commit'}`)
           return

@@ -44,9 +44,8 @@ Everything lives in `.persist/` in the chat's folder:
 
 - `GOAL.md`: the goal, verify command, deadline and cap.
 - `PROGRESS.md`: Claude's log, one line per attempt. It survives context compaction.
-- `goal.json`: the run's state.
 
-Add `.persist/` to your `.gitignore` if you don't want it committed.
+The run itself (verify command, deadline, cap, protected-file hashes) is kept in the plugin's own storage, not in `.persist/`, so a `.persist/` folder that comes with a cloned repo, or an edit Claude makes to it, can't change what runs or move the limits. Add `.persist/` to your `.gitignore` if you don't want the notes committed.
 
 ## Safety
 

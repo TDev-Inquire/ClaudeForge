@@ -15,3 +15,13 @@ meeting-*.md
 *-screens.png
 *.bmp
 discord-bridge.json
+
+# Secrets and local settings
+.env.*
+*.pem
+*.key
+*.pfx
+.claude/settings.local.json
+.persist/
+voices.json
+recovery.json

@@ -76,9 +76,12 @@ async function windowTool($: EngineInterface, percent: number): Promise<string |
   const script = `${$.plugin.root}/tools/claude-glass.ps1`
   const args = percent >= 100 ? ['-Off'] : ['-Opacity', String(percent)]
   try {
+    // PowerShell by its full path, started in the plugin's own folder: a project folder
+    // that holds its own powershell.exe must never be the one that runs.
+    const root = (await $.env.get('SystemRoot').catch(() => undefined)) || 'C:\\Windows'
     const { exitCode, stdout, stderr } = await $.process.run(
-      ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args],
-      { timeoutMs: 20000 },
+      [`${root}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args],
+      { timeoutMs: 20000, cwd: $.plugin.root },
     )
     if (exitCode !== 0) return (stderr || stdout).trim() || `window tool exited ${exitCode}`
     return undefined
