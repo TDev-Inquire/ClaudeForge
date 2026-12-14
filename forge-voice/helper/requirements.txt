@@ -1,0 +1,14 @@
+# Top-level packages forge-voice needs, at the versions it was tested with.
+# setup.ps1 installs requirements.lock (these plus every dependency, hash-checked), not this file.
+faster-whisper==1.2.1
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cudnn-cu12==9.29.0.40
+kokoro-onnx==0.6.1
+sounddevice==0.5.6
+soundfile==0.14.0
+webrtcvad-wheels==2.0.14.post1
+pycaw==20260927
+numpy==2.2.6
+scipy==1.15.3
+livekit==1.3.0
+psutil==7.2.2

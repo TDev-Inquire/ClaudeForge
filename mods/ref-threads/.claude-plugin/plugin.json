@@ -1,0 +1,31 @@
+{
+  "name": "ref-threads",
+  "version": "0.2.0",
+  "description": "Right-click go-to for files, PRs, commits, links, sessions, artifacts and CT/VM names, plus one dim line under messages whose references repeat (/refs lists them)",
+  "userConfig": {
+    "hosts": {
+      "type": "string",
+      "title": "Container/VM lookup table",
+      "description": "Entries split by ; as NAME=target. An https:// target opens as a link, anything else (an ssh command, an IP) is copied. CT*=https://proxmox.example.com:8006/#v1:0:=lxc%2F{id} covers every CT; {id} is its number.",
+      "default": ""
+    },
+    "editor": {
+      "type": "string",
+      "title": "Editor command",
+      "description": "Command that opens a file; VS Code-style editors (code, cursor, windsurf) get -g path:line",
+      "default": "code"
+    },
+    "minMentions": {
+      "type": "number",
+      "title": "Mentions before a thread line shows",
+      "description": "How many messages must mention a reference before they get a thread line",
+      "default": 2
+    },
+    "maxChips": {
+      "type": "number",
+      "title": "References per thread line",
+      "description": "At most this many references on one message's thread line (1 to 5)",
+      "default": 3
+    }
+  }
+}

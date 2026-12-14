@@ -1,0 +1,43 @@
+{
+  "name": "claudeforge",
+  "owner": {
+    "name": "TDev-Inquire"
+  },
+  "plugins": [
+    {
+      "name": "nightforge",
+      "source": "./themes/nightforge",
+      "description": "Theme set: Nightforge (default), Terminal Bloom, Lumen, Daybreak and Synthwave, switched with /themes"
+    },
+    {
+      "name": "synthwave",
+      "source": "./themes/synthwave",
+      "description": "Animated neon synthwave sunset with a rolling grid (also inside the nightforge set)"
+    },
+    {
+      "name": "forge-voice",
+      "source": "./forge-voice",
+      "description": "Hands-free local voice mode on Windows: talk from anywhere, hear replies, interrupt by talking; ducks other audio"
+    },
+    {
+      "name": "ref-threads",
+      "source": "./mods/ref-threads",
+      "description": "Right-click go-to for files, PRs, commits, links, sessions, artifacts and CT/VM names; quiet chips connect references that repeat across the chat"
+    },
+    {
+      "name": "forge-transcriber",
+      "source": "./forge-transcriber",
+      "description": "The Transcriber: fully local meeting transcription (mic + system audio), speaker separation and naming, local notes; /transcribe"
+    },
+    {
+      "name": "forge-discord",
+      "source": "./forge-discord",
+      "description": "Discord for ClaudeForge: ForgeSpeakers (BetterDiscord) tells The Transcriber who is speaking, with user IDs; /discord-setup installs and checks it step by step"
+    },
+    {
+      "name": "forge-persist",
+      "source": "./forge-persist",
+      "description": "∞ Persist: keep Claude working until a verify command passes, with a deadline, attempt cap, stuck detection, protected files and a chat-context briefing"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "forge-persist",
+  "version": "0.2.0",
+  "description": "∞ Persist: keep Claude working until a verify command passes, with a deadline, an attempt cap, stuck detection and protected files",
+  "types": "./types/index.d.ts"
+}

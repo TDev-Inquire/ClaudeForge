@@ -1,0 +1,17 @@
+node_modules/
+__pycache__/
+*.pyc
+*.log
+.claude-plugin/types/
+**/.claude-plugin/types/
+venv/
+.env
+*.wav
+*.onnx
+# Transcriber output, in case a save folder points inside the repo
+meeting-*.md
+*-speakers.log
+*-window.png
+*-screens.png
+*.bmp
+discord-bridge.json
