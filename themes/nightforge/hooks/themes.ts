@@ -2,6 +2,14 @@ import type { ThemeColors, ThemeSetArgs, ThemeStyle } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
 import { SCENE as SYNTHWAVE_SCENE } from './synthwave-scene'
+import * as forge from './forge-scene'
+import * as rainWindow from './rain-window-scene'
+import * as deepSpace from './deep-space-scene'
+import * as aurora from './aurora-scene'
+import * as glyphRain from './glyph-rain-scene'
+import * as lofiRoom from './lofi-room-scene'
+import * as koiPond from './koi-pond-scene'
+import * as vaporGrid from './vapor-grid-scene'
 
 // One token set, shared by every theme in the pack. Each theme fills the same
 // names; the look is built from them the same way, so switching swaps values only.
@@ -160,7 +168,19 @@ export const THEMES: readonly ThemeDef[] = [
     pad: 14,
     scene: SYNTHWAVE_SCENE,
   },
+  ...[forge, rainWindow, deepSpace, aurora, glyphRain, lofiRoom, koiPond, vaporGrid].map(fromScene),
 ]
+
+type SceneModule = {
+  SCENE: string
+  PALETTE: { id: string; label: string; blurb: string; codeTheme: string; tokens: { [K in keyof Tokens]: string } }
+}
+
+// Each animated scene ships its own palette beside it, so the look and the picture match.
+function fromScene(m: SceneModule): ThemeDef {
+  const p = m.PALETTE
+  return { id: p.id, label: p.label, blurb: p.blurb, mode: 'dark', tokens: p.tokens as Tokens, codeTheme: p.codeTheme, pad: 14, scene: m.SCENE }
+}
 
 export const DEFAULT_THEME = 'nightforge'
 

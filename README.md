@@ -6,7 +6,7 @@ Themes and mods for the Claude desktop app's Code tab and Claude Code, built on 
 
 | Mod | What it does |
 |---|---|
-| **nightforge** | A theme set with five looks: **Nightforge** (default, violet-black, cyan accent), **Terminal Bloom** (near-black, phosphor green, mono), **Lumen** (slate, periwinkle, roomy text), **Daybreak** (light paper, ink blue) and **Synthwave**. A **⚙** chip above the prompt opens the Appearance menu: theme (keys 1–5), window (Solid or Glass) and see-through (Off, 90%, 80%, 70%). Choices are saved for new sessions. |
+| **nightforge** | Theme set with four looks: **Nightforge** (default, violet-black, cyan accent), **Terminal Bloom** (phosphor green, mono), **Lumen** (slate, periwinkle, roomy text) and **Daybreak** (light paper, ink blue), plus nine animated scenes, each with its own palette: **Synthwave**, **Forge**, **Rain Window**, **Deep Space**, **Aurora**, **Glyph Rain**, **Lo-fi Room**, **Koi Pond** and **Vapor Grid**. A **⚙** chip above the prompt opens the Appearance menu: theme (keys 1–9, 0), window (Solid or Glass) and see-through (Off, 90%, 80%, 70%). Scenes respect reduced motion. Choices are saved for new sessions. |
 | **synthwave** | Animated neon sunset: glowing striped sun, aurora, shooting stars, swaying palms, a rolling neon grid and faint scanlines. Respects reduced motion. (Also included in the nightforge set.) |
 | **forge-persist** | **∞ Persist**: keeps Claude working until a verify command you choose passes, with a deadline (up to 24 h), an attempt cap, stuck detection, protected files and a `BLOCKED:` escape. **⧉ Prefix with this chat's context** puts a short briefing of the chat in front of the goal. Esc pauses. Press **∞ Persist** in the band or type `/persist`. |
 | **forge-voice** | Hands-free local voice mode on Windows: talk from anywhere, hear replies, interrupt by talking. Whisper and Kokoro run on your PC; no audio leaves it. |
@@ -24,26 +24,31 @@ The see-through fade is `themes/nightforge/tools/claude-glass.ps1`, which uses W
 
 ## Install
 
+Every mod below is a plugin in the ClaudeForge marketplace (`claudeforge`). Add the marketplace once, then install the mods you want.
+
 At the prompt of a terminal Claude Code session:
 
 ```
-/plugin install nightforge --marketplace TDev-Inquire/ClaudeForge
+/plugin marketplace add TDev-Inquire/ClaudeForge
+/plugin install nightforge@claudeforge
 ```
-
-Answer `y` to add the marketplace, then pick a scope.
 
 From a shell:
 
 ```
-claude plugin install nightforge --marketplace TDev-Inquire/ClaudeForge
+claude plugin marketplace add TDev-Inquire/ClaudeForge
+claude plugin install nightforge@claudeforge
 ```
+
+Swap `nightforge` for any of: `synthwave`, `forge-persist`, `forge-voice`, `ref-threads`, `forge-transcriber`, `forge-discord`.
 
 In the desktop app: click + next to the prompt box, then Plugins, Add marketplace with `TDev-Inquire/ClaudeForge`, then Add plugin.
 
 The themes apply to Claude Code sessions (the desktop app's Code tab, the terminal). The regular Chat tab and artifact pages are web pages and are not themed.
 
-- Switch off: `claude plugin disable nightforge@claudeforge`
-- Remove: `claude plugin uninstall nightforge@claudeforge`
+- Switch off: `claude plugin disable <mod>@claudeforge`
+- Remove: `claude plugin uninstall <mod>@claudeforge`
+- Update: `claude plugin marketplace update claudeforge`, then `claude plugin update <mod>@claudeforge`
 
 ## Third-party software
 

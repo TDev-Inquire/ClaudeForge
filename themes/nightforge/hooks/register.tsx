@@ -201,7 +201,7 @@ export const register: Register = on => {
     try {
       await $.command.register({
         name: COMMAND,
-        description: 'Switch the theme: /themes [nightforge|terminal-bloom|lumen|daybreak|synthwave|next|solid|glass|fade [70-100|off]|menu]',
+        description: 'Switch the theme: /themes [name|next|solid|glass|fade [70-100|off]|menu]; /themes alone lists them',
       })
     } catch (error) {
       $.ui.log(`/${COMMAND} not registered: ${String(error)}`)
@@ -261,6 +261,20 @@ export const register: Register = on => {
       await $.store.set(STORE_KEY, theme.id)
       const notDrawn = await apply($, theme)
       if (notDrawn) $.ui.toast(`Saved ${theme.label} (not drawn here: ${notDrawn})`)
+    }
+    // Keys 1–9 then 0 reach the first ten; the rest are a click away.
+    const themeButton = (theme: ThemeDef) => {
+      const i = THEMES.indexOf(theme)
+      const hotkey = i < 9 ? String(i + 1) : i === 9 ? '0' : undefined
+      return (
+        <Button
+          key={`nf-theme-${theme.id}`}
+          {...(hotkey !== undefined ? { hotkey } : {})}
+          variant={theme.id === active.id ? 'primary' : 'secondary'}
+          label={theme.label}
+          onPress={() => pick(theme)}
+        />
+      )
     }
 
     const ctx = await read($, ctxAtom)
@@ -335,16 +349,12 @@ export const register: Register = on => {
 
         <Box flexDirection="column">
           <Text size="caption" dimColor>THEME</Text>
-          <Box flexWrap="wrap" columnGap={1}>
-            {THEMES.map((theme, i) => (
-              <Button
-                key={`nf-theme-${theme.id}`}
-                hotkey={String(i + 1)}
-                variant={theme.id === active.id ? 'primary' : 'secondary'}
-                label={theme.label}
-                onPress={() => pick(theme)}
-              />
-            ))}
+          <Box flexWrap="wrap" columnGap={1} rowGap={1}>
+            {THEMES.filter(t => t.scene === undefined).map(theme => themeButton(theme))}
+          </Box>
+          <Text size="caption" dimColor>ANIMATED SCENE</Text>
+          <Box flexWrap="wrap" columnGap={1} rowGap={1}>
+            {THEMES.filter(t => t.scene !== undefined).map(theme => themeButton(theme))}
           </Box>
           <Text size="footnote" dimColor>{active.blurb}</Text>
         </Box>
