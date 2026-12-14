@@ -401,7 +401,7 @@ export function calendarMeetings(texts: readonly string[], now: number, slackMin
 
 const GENERIC_DEVICE = /^(?:headphones|headset|speakers?|microphone|mic|line(?: in| out)?|digital audio|realtek.*|high definition audio.*|stereo mix|external mic|internal mic|microphone array|echo cancelling.*)$/i
 
-/** "Headphones (Wireless Headset)" -> "Wireless Headset", "Microphone (USB PnP Audio Device)" -> "USB PnP Audio Device", cut to `max`. */
+/** "Headphones (Wireless Headset)" -> "Wireless Headset", "Microphone (Example USB Mic)" -> "Example USB Mic", cut to `max`. */
 export function shortDevice(name: string, max = 30): string {
   const m = /^(.*?)\s*\((.+)\)\s*$/.exec(name.trim())
   let out = name.trim()
@@ -482,7 +482,7 @@ export function loopVerdict(seg: Segment, spans: readonly Span[], now: number): 
   return isFiller(seg.text) ? { drop: true } : { who: OTHER_AUDIO, drop: false }
 }
 
-/** "21:42:07  +03:15  start  Alex" */
+/** "12:42:07  +03:15  start  Alex" */
 export function speakerLogLine(ev: { at: number; t: number; kind: 'start' | 'stop'; name: string; isSelf: boolean; userId?: string }): string {
   const d = new Date(ev.at)
   const clock = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':')
@@ -570,14 +570,14 @@ export function parseRecovery(text: string): RecoveryFile | null {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** "Jan 5, 9:40 PM" in local time. */
+/** "Jan 5, 12:40 PM" in local time. */
 export function shortWhen(ms: number): string {
   const d = new Date(ms)
   const h = d.getHours()
   return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${h % 12 === 0 ? 12 : h % 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-/** "Discord · #general · Gamers · Jan 5, 9:40 PM", else the calendar meeting, else "Meeting · …". */
+/** "Discord · #general · Example Server · Jan 5, 12:40 PM", else the calendar meeting, else "Meeting · …". */
 export function meetingTitle(at: { call?: { channel: string; server: string }; meeting?: string }, startedAt: number): string {
   const when = shortWhen(startedAt)
   const call = at.call

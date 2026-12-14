@@ -81,8 +81,8 @@ test('reads the attendees of the meeting on now from Outlook and Google results'
   const now = new Date(2026, 0, 5, 10, 15).getTime()
   const outlook = JSON.stringify({
     subject: 'Made-up standup',
-    start: { dateTime: '2026-01-05T10:00:00.0000000', timeZone: 'Eastern Standard Time' },
-    end: { dateTime: '2026-01-05T10:30:00.0000000', timeZone: 'Eastern Standard Time' },
+    start: { dateTime: '2026-01-05T10:00:00.0000000', timeZone: 'UTC' },
+    end: { dateTime: '2026-01-05T10:30:00.0000000', timeZone: 'UTC' },
     namedAttendees: [{ name: 'Alex Rivera', address: 'alex@example.com' }, { address: 'sam.chen2@example.com' }],
   })
   const later = JSON.stringify({
@@ -368,8 +368,8 @@ test('the speakers section offers samples, names found and a typed fallback, on 
 
 test('device names are cut to what tells them apart', async () => {
   expect(shortDevice('Headphones (Wireless Headset)')).toBe('Wireless Headset')
-  expect(shortDevice('Microphone (USB PnP Audio Device)')).toBe('USB PnP Audio Device')
-  expect(shortDevice('Speakers (2- Realtek(R) Audio)')).toBe('Realtek(R) Audio')
+  expect(shortDevice('Microphone (Example USB Mic)')).toBe('Example USB Mic')
+  expect(shortDevice('Speakers (2- Example Audio)')).toBe('Example Audio')
   expect(shortDevice('Studio Monitors (Made-Up Interface)')).toBe('Studio Monitors')
   expect(shortDevice('A very long device name that keeps going and going', 20)).toBe('A very long device …')
 })
@@ -451,7 +451,7 @@ test('with Discord live, game sounds are dropped or marked, people are named', a
   expect(isFiller('Oh, that was close.')).toBe(false)
   expect(loopVerdict(seg(1, 'loop', 10.5, 13, 'Over here.'), spans, 30)).toEqual({ who: 'Alex Rivera', drop: false })
   expect(loopVerdict(seg(2, 'loop', 30, 31, 'Ooh.'), spans, 40)).toEqual({ drop: true })
-  expect(loopVerdict(seg(3, 'loop', 30, 33, 'Mission complete.'), spans, 40)).toEqual({ who: 'Other audio', drop: false })
+  expect(loopVerdict(seg(3, 'loop', 30, 33, 'Download complete.'), spans, 40)).toEqual({ who: 'Other audio', drop: false })
   // your own talking is the mic's, so it does not make game audio a person
   expect(loopVerdict(seg(4, 'loop', 21, 22, 'Ooh.'), spans, 40)).toEqual({ drop: true })
   // someone on the call talking, but not clearly one person: kept, not named
@@ -462,17 +462,17 @@ test('with Discord live, game sounds are dropped or marked, people are named', a
 })
 
 test('a new chat is named after the call, the calendar meeting, or the time', async () => {
-  const at = new Date(2026, 0, 5, 21, 40).getTime()
-  expect(meetingTitle({ call: { channel: 'general', server: 'Made-up Club' } }, at)).toBe('Discord · #general · Made-up Club · Jan 5, 9:40 PM')
-  expect(meetingTitle({ call: { channel: 'Alex, Bea', server: 'Group call' } }, at)).toBe('Discord · Alex, Bea · Jan 5, 9:40 PM')
-  expect(meetingTitle({ meeting: 'Made-up standup' }, at)).toBe('Made-up standup · Jan 5, 9:40 PM')
+  const at = new Date(2026, 0, 5, 12, 40).getTime()
+  expect(meetingTitle({ call: { channel: 'general', server: 'Made-up Club' } }, at)).toBe('Discord · #general · Made-up Club · Jan 5, 12:40 PM')
+  expect(meetingTitle({ call: { channel: 'Alex, Bea', server: 'Group call' } }, at)).toBe('Discord · Alex, Bea · Jan 5, 12:40 PM')
+  expect(meetingTitle({ meeting: 'Made-up standup' }, at)).toBe('Made-up standup · Jan 5, 12:40 PM')
   expect(meetingTitle({}, new Date(2026, 0, 2, 9, 5).getTime())).toBe('Meeting · Jan 2, 9:05 AM')
 })
 
 test('the live speakers card shows who talks now and the last events', async ($, on) => {
-  const at = new Date(2026, 0, 5, 21, 42, 7).getTime()
-  expect(speakerLogLine({ at, t: 195, kind: 'start', name: 'Alex', isSelf: false })).toBe('21:42:07  +03:15.0  start  Alex')
-  expect(speakerLogLine({ at, t: 5, kind: 'stop', name: 'Me', isSelf: true })).toBe('21:42:07  +00:05.0  stop   Me (you)')
+  const at = new Date(2026, 0, 5, 12, 42, 7).getTime()
+  expect(speakerLogLine({ at, t: 195, kind: 'start', name: 'Alex', isSelf: false })).toBe('12:42:07  +03:15.0  start  Alex')
+  expect(speakerLogLine({ at, t: 5, kind: 'stop', name: 'Me', isSelf: true })).toBe('12:42:07  +00:05.0  stop   Me (you)')
   const spans = [
     { userId: 'a', name: 'Alex', isSelf: false, t0: 1 },
     { userId: 'b', name: 'Bea', isSelf: false, t0: 0, t1: 2 },
@@ -507,9 +507,9 @@ test('the live speakers card shows who talks now and the last events', async ($,
 })
 
 test('Discord people are kept by user ID, through renames, into the saved transcript', async () => {
-  const at = new Date(2026, 0, 5, 21, 42, 7).getTime()
+  const at = new Date(2026, 0, 5, 12, 42, 7).getTime()
   expect(speakerLogLine({ at, t: 1, kind: 'start', name: 'Alex', isSelf: false, userId: '100000000000000001' })).toBe(
-    '21:42:07  +00:01.0  start  Alex (100000000000000001)',
+    '12:42:07  +00:01.0  start  Alex (100000000000000001)',
   )
   const first = mergeParticipants([], [
     { userId: '100000000000000001', name: 'Alex', username: 'alex_r' },

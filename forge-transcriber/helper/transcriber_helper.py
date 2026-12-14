@@ -60,8 +60,7 @@ RATE = 16000
 FRAME = 160  # 10 ms
 OLLAMA = "http://127.0.0.1:11434"
 # Lightest capable model first: a large model beside Whisper can starve the GPU.
-SUMMARY_MODELS = ["gemma3n:latest", "gemma3n:e4b", "gemma3:12b", "llama3.1:8b", "qwen2.5:14b",
-                  "gpt-oss:20b", "gemma3:27b"]
+SUMMARY_MODELS = ["llama3.2:3b", "qwen2.5:7b", "llama3.1:8b", "gemma3:12b"]
 TX_HOME = os.path.join(os.environ.get("USERPROFILE", ""), ".claudeforge", "transcriber")
 
 _out = threading.Lock()

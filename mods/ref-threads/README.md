@@ -20,7 +20,7 @@ When the reference came up in other messages, the menu also offers **Where else*
 
 ## Options (`/plugin` → ref-threads → configure)
 
-- `hosts`: `NAME=target` entries split by `;`. An `https://` target opens as a link; anything else (such as `ssh root@host`) is copied. `CT*=https://proxmox.example.com:8006/#v1:0:=lxc%2F{id}` covers every CT, and `VM*=…qemu%2F{id}` every VM.
+- `hosts`: `NAME=target` entries split by `;`. An `https://` target opens as a link; anything else (such as `ssh admin@host`) is copied. `CT*=https://proxmox.example.com:8006/#v1:0:=lxc%2F{id}` covers every CT, and `VM*=…qemu%2F{id}` every VM.
 - `editor`: command that opens a file (default `code`). VS Code-style editors get `-g path:line`.
 - `minMentions`: messages that must mention a reference before the thread line shows (default 2).
 - `maxChips`: references on one thread line (default 3).

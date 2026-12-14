@@ -60,11 +60,11 @@ test('tool inputs: path fields are files whole, edit bodies are skipped', async 
 
 test('host table: exact names, CT*/VM* patterns, copy targets', async () => {
   const table = parseHostTable(
-    'CT101=https://proxmox.example.com:8006/#v1:0:=lxc%2F101; vm*=https://proxmox.example.com:8006/#v1:0:=qemu%2F{id}\nCT100=ssh root@192.0.2.20',
+    'CT101=https://proxmox.example.com:8006/#v1:0:=lxc%2F101; vm*=https://proxmox.example.com:8006/#v1:0:=qemu%2F{id}\nCT100=ssh admin@192.0.2.20',
   )
   expect(lookupHost(table, 'CT101')).toEqual({ kind: 'https', href: 'https://proxmox.example.com:8006/#v1:0:=lxc%2F101' })
   expect(lookupHost(table, 'VM201')).toEqual({ kind: 'https', href: 'https://proxmox.example.com:8006/#v1:0:=qemu%2F201' })
-  expect(lookupHost(table, 'CT100')).toEqual({ kind: 'text', text: 'ssh root@192.0.2.20' })
+  expect(lookupHost(table, 'CT100')).toEqual({ kind: 'text', text: 'ssh admin@192.0.2.20' })
   expect(lookupHost(table, 'CT999')).toBeUndefined()
 })
 

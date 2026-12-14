@@ -81,7 +81,7 @@ kept in memory only). Pick a name for each:
 
 The Transcriber uses forge-voice's local speech engine (Python environment and Whisper large-v3-turbo
 in `%USERPROFILE%\.claudeforge\voice`); run `/talk setup` once if forge-voice isn't set up. Local notes use
-[Ollama](https://ollama.com) if it's running (lightest installed model first: gemma3n; set another with
+[Ollama](https://ollama.com) if it's running (lightest installed model first; set another with
 `/transcribe model <name>`); the model unloads 30 s after it finishes.
 
 ## Commands
