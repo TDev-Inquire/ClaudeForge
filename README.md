@@ -45,6 +45,10 @@ The themes apply to Claude Code sessions (the desktop app's Code tab, the termin
 - Switch off: `claude plugin disable nightforge@claudeforge`
 - Remove: `claude plugin uninstall nightforge@claudeforge`
 
+## Third-party software
+
+This repo holds only ClaudeForge's own code: no models, binaries or copies of other projects. forge-voice, forge-transcriber and forge-discord have optional setup scripts that download their big pieces (Whisper, Kokoro, the speaker model, Python packages, BetterDiscord) on your PC, straight from each publisher. Every download is pinned and hash-checked. [THIRD-PARTY.md](THIRD-PARTY.md) lists each one with its source and license.
+
 ## Layout
 
 ```
