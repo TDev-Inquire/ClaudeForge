@@ -6,6 +6,27 @@ transcript with timestamps, tells speakers apart, and writes notes with decision
 using a local model. No audio or text leaves the PC unless you press the button that says it
 sends to Claude.
 
+## Use it responsibly
+
+The Transcriber records people, so read this before your first meeting.
+
+- **Tell people before you record.** The computer-audio side captures everyone else on the call. Recording
+  laws differ by place: many US states, and most of Europe in practice, need everyone on the call to agree,
+  and many workplaces ban recording outright. Getting that consent is up to you.
+- **Names from the screen** (on by default) takes one screenshot of all your monitors at Start to find the
+  call window, reads the names with Windows OCR on your PC, then deletes it. Anything on your screens is in
+  that capture for a moment. Turn it off with `/transcribe screen off` or in *Recording options*.
+- **Remember voices** (off by default) keeps a voice fingerprint for each named person. Some laws treat a
+  voiceprint as biometric data that needs the person's written consent first (for example Illinois' BIPA,
+  Texas, Washington, and the EU's GDPR). Only turn it on for people who agreed. `/transcribe forget` erases
+  every saved voice, and `/transcribe voices off` stops saving new ones.
+- **Discord and meeting-app name finding are optional.** Transcription and You / Them labels work with
+  neither. The Discord part needs the separate forge-discord plugin, which has its own risks.
+- **Read a transcript before you send it to Claude.** It holds whatever anyone said, and someone could say
+  instructions aimed at an AI. Claude treats the transcript as text to work on, but check it first.
+- **Erase everything:** stop The Transcriber, then delete `%USERPROFILE%\.claudeforge\transcriber` and any
+  `.md` files you saved.
+
 ## Where it lives
 
 A mod can't add an entry to the desktop app's left sidebar (next to Projects, Artifacts, Scheduled):

@@ -34,6 +34,16 @@ across them, even pauses, no clicks, and written forms read naturally ("e.g." as
 file path as its file name, "->" as "to"). Blends work too: `/talk voice af_heart+af_bella`, or
 weighted, `af_heart:0.7+am_michael:0.3`.
 
+## What it touches
+
+- **Your microphone, while voice mode is on.** It listens all the time so you can talk without pressing a
+  key. Type `/talk` again to stop it, or `/talk mute` to mute. Audio is transcribed in memory and never saved to disk.
+- **One global hotkey**, claimed with Windows' standard `RegisterHotKey`. Windows tells it only when that one
+  key combination is pressed; it never sees any other key you type.
+- **Other apps' volume.** It lowers them while Claude speaks and puts them back after, and on any exit (`/talk duck off` stops this).
+- **The network only during one-time setup**, to download the Whisper and Kokoro models and Python packages
+  from their publishers (pinned, hash-checked; see THIRD-PARTY.md). At run time the models load offline.
+
 ## Safety guards
 
 - **One helper per PC:** a second session's `/talk` says voice is already running elsewhere

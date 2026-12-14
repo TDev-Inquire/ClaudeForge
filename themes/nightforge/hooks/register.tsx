@@ -144,7 +144,34 @@ async function setWindow($: EngineInterface, mode: WindowMode): Promise<string |
   return apply($, current)
 }
 
+// The fade runs a PowerShell script on the Claude windows, so ask once, saying
+// exactly what it does, before the first time it runs on this machine.
+const FADE_OK_KEY = 'fadeConsent'
+export const FADE_QUESTION =
+  'See-through runs a small PowerShell script that ships with this theme (tools/claude-glass.ps1). ' +
+  "It calls Windows' own window-transparency setting (SetLayeredWindowAttributes) on the Claude app's windows only. " +
+  "It doesn't install, download or change any files, and it doesn't touch other apps. " +
+  'Windows puts the window back to solid when Claude restarts; this theme turns it on again at each start until you pick Off. ' +
+  'Some antivirus tools flag PowerShell that calls Windows APIs, even harmless calls like this one. Turn it on?'
+export const FADE_YES = 'Turn on see-through'
+export const FADE_NO = 'Cancel'
+export const DECLINED = 'declined'
+
+async function fadeAllowed($: EngineInterface): Promise<boolean> {
+  if ((await $.store.get(FADE_OK_KEY).catch(() => undefined)) === true) return true
+  let answer = ''
+  try {
+    answer = await $.ui.ask(FADE_QUESTION, { header: 'See-through', options: [FADE_YES, FADE_NO] })
+  } catch {
+    return false
+  }
+  if (answer !== FADE_YES) return false
+  await $.store.set(FADE_OK_KEY, true)
+  return true
+}
+
 async function setFade($: EngineInterface, percent: number): Promise<string | undefined> {
+  if (percent < 100 && !(await fadeAllowed($))) return DECLINED
   fade = percent
   await $.store.set(FADE_KEY, percent)
   await update($, fadeAtom, () => percent)
@@ -166,7 +193,7 @@ async function switchTheme($: EngineInterface, args: string): Promise<{ text: st
   if (fadeArg) {
     const level = fadeArg[1] === undefined ? (fade < 100 ? 100 : 85) : fadeArg[1] === 'off' ? 100 : Math.max(20, Math.min(100, Number(fadeArg[1])))
     const problem = await setFade($, level)
-    return { text: problem ? `See-through failed: ${problem}` : level >= 100 ? 'See-through off.' : `See-through: window at ${level}%.` }
+    return { text: problem === DECLINED ? 'See-through left off.' : problem ? `See-through failed: ${problem}` : level >= 100 ? 'See-through off.' : `See-through: window at ${level}%.` }
   }
   if (arg === 'glass' || arg === 'solid') {
     const problem = await setWindow($, arg)
@@ -253,7 +280,8 @@ export const register: Register = on => {
     const pickFade = async (level: number) => {
       if (level === fadeNow) return
       const problem = await setFade($, level)
-      if (problem) $.ui.toast(`See-through: ${problem}`)
+      if (problem === DECLINED) $.ui.toast('See-through left off.')
+      else if (problem) $.ui.toast(`See-through: ${problem}`)
     }
 
     const pick = async (theme: ThemeDef) => {
@@ -387,7 +415,7 @@ export const register: Register = on => {
               />
             ))}
           </Box>
-          <Text size="footnote" dimColor>Fades the whole Claude window so your desktop shows through.</Text>
+          <Text size="footnote" dimColor>Fades the whole Claude window so your desktop shows through. Runs a PowerShell script on Windows; asks first.</Text>
         </Box>
       </Box>
     )

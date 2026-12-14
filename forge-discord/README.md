@@ -37,6 +37,13 @@ a Discord meeting gets the right name, and you keep hard user IDs in case they'r
 
 ## Before you install: the risks
 
+**This plugin is optional.** The Transcriber works without it; it only makes Discord names more accurate.
+
+- **It keeps data about other people.** While you record, it notes the Discord user ID, display name and
+  @username of everyone in your voice channel, and when each one talks. That goes into the recording's
+  `…-speakers.log` and each saved transcript's **Participants** block. Tell the people in your channel that
+  you are recording and naming speakers. Deleting the log and the saved transcript removes it.
+
 - **BetterDiscord is a client mod, which Discord's Terms of Service don't allow.** Accounts can in principle
   be actioned for using one. That's rare for a plugin that only reads who is talking, but it isn't zero.
   Decide for yourself.

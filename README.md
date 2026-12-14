@@ -20,7 +20,7 @@ Themes and mods for the Claude desktop app's Code tab and Claude Code, built on 
 - `/themes glass` / `/themes solid`: messages and panels see-through over the backdrop, or opaque.
 - `/themes fade 80` / `/themes fade off`: fades the whole Claude window so the desktop shows through (Windows only).
 
-The see-through fade is `themes/nightforge/tools/claude-glass.ps1`, which uses Windows' own window transparency; nothing in the app is patched. You can also run it by hand: `claude-glass.ps1 -Opacity 80`, `-Off`, `-List`. Claude's window is GPU-drawn, so colour-key cutouts and acrylic blur-behind don't work on it: a whole-window fade is the effect Windows supports.
+The see-through fade is `themes/nightforge/tools/claude-glass.ps1`, which uses Windows' own window transparency; nothing in the app is patched. The first time you turn it on, a popup says what the script does and asks before it runs. You can also run it by hand: `claude-glass.ps1 -Opacity 80`, `-Off`, `-List`. Claude's window is GPU-drawn, so colour-key cutouts and acrylic blur-behind don't work on it: a whole-window fade is the effect Windows supports.
 
 ## Install
 
@@ -49,6 +49,30 @@ The themes apply to Claude Code sessions (the desktop app's Code tab, the termin
 - Switch off: `claude plugin disable <mod>@claudeforge`
 - Remove: `claude plugin uninstall <mod>@claudeforge`
 - Update: `claude plugin marketplace update claudeforge`, then `claude plugin update <mod>@claudeforge`
+
+## What each mod can access
+
+Every mod runs with your own Windows user's permissions, like any Claude Code plugin. Here is what each one
+actually uses. All of them are optional: install only the ones you want.
+
+| Mod | Mic / audio | Screen | Other people's data | Runs programs | Network |
+|---|---|---|---|---|---|
+| **nightforge** | none | none | none | PowerShell `claude-glass.ps1`, only for see-through, after you agree in a popup | none |
+| **synthwave** | none | none | none | none | none |
+| **forge-persist** | none | none | none | your verify command, repeatedly, until it passes or a limit stops it | none |
+| **forge-voice** | mic while voice mode is on; lowers other apps' volume while speaking | none | none | its Python helper | setup downloads only |
+| **ref-threads** | none | none | none | none; opens a file or link only when you click it | none |
+| **forge-transcriber** | mic and computer audio (other people's voices) | one capture at Start to read names (can be turned off), deleted right away | voices, names; voiceprints only if you turn on Remember voices | its Python helper, PowerShell OCR, local Ollama | setup downloads; `127.0.0.1` only at run time |
+| **forge-discord** | none | none | Discord user IDs and names of people in your voice channel | changes your Discord install (BetterDiscord) | `127.0.0.1` only |
+
+**Before recording anyone,** read *Use it responsibly* in [forge-transcriber/README.md](forge-transcriber/README.md):
+recording and voiceprint laws differ by place, and getting consent is up to you.
+
+**Nothing phones home.** No mod has telemetry, analytics or an update server of its own. Text goes to Claude
+only when you send it.
+
+**Updates are code.** Updating a mod runs its new code on your PC. Read the changes in this repo before you update
+if that matters to you, and report anything worrying as [SECURITY.md](SECURITY.md) explains.
 
 ## Third-party software
 
